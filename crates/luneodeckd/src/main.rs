@@ -192,6 +192,7 @@ async fn main() -> Result<()> {
             }
             DeckEvent::ConfigChanged => {
                 let family = painter.font_family();
+                let error_before = painter.config_error().map(str::to_owned);
                 let config = painter.reload_config(&runner);
                 let mut redraw = painter.reload_theme() || config;
                 if painter.font_family() != family {
@@ -204,8 +205,19 @@ async fn main() -> Result<()> {
                 {
                     tracing::warn!(error = %e, "redraw after config change failed");
                 }
-                if config {
-                    config_changed(&painter, deck.as_ref(), &events);
+                match painter.config_error() {
+                    Some(e) if error_before.as_deref() != Some(e) => {
+                        let ev = luneodeck_core::ipc::Event::config_error(
+                            painter.status(deck.as_ref()),
+                            e,
+                        );
+                        let _ = events.send(ev);
+                    }
+                    Some(_) => {}
+                    None if config || error_before.is_some() => {
+                        config_changed(&painter, deck.as_ref(), &events);
+                    }
+                    None => {}
                 }
             }
             DeckEvent::Levels(l) => {

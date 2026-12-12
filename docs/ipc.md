@@ -58,8 +58,12 @@ Der Daemon bricht den Start ab, wenn schon ein Daemon auf dem Socket lauscht; ei
 {"v":2,"event":"profile_changed","status":{…}}
 ```
 
-`device_connected`, `device_disconnected`, `profile_changed` (Profil, Seite, Ordner oder Helligkeit), `config_changed` (Config-Dateien geändert und neu geladen, extern bearbeitet oder per `set_slot`), nur bei `learn`: `slot_pressed`. Jedes Event enthält den vollständigen Status – Clients müssen nichts zusammensetzen. Langsame Clients verlieren ältere Events (Puffer 32), das nächste Event ist trotzdem vollständig.
-Noch nicht umgesetzt: `key_state`, `config_error` (bis dahin: `get_config` → `config.error`).
+`device_connected`, `device_disconnected`, `profile_changed` (Profil, Seite, Ordner oder Helligkeit), `config_changed` (Config-Dateien geändert und neu geladen, extern bearbeitet oder per `set_slot`; auch wenn ein Ladefehler behoben ist), `config_error` (eine Datei lädt nicht, Text in `error`; der Daemon behält die letzte gültige Konfiguration; nur bei neuem Fehlertext), nur bei `learn`: `slot_pressed`. Jedes Event enthält den vollständigen Status – Clients müssen nichts zusammensetzen. Langsame Clients verlieren ältere Events (Puffer 32), das nächste Event ist trotzdem vollständig.
+```json
+{"v":2,"event":"config_error","status":{…},"error":"/home/user/.config/luneodeck/profiles/default.toml: TOML parse error …"}
+```
+
+Noch nicht umgesetzt: `key_state`.
 
 ## CLI
 

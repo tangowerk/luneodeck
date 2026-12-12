@@ -763,6 +763,11 @@ fn learn(ui: &Editor, app: &Shared) {
                                         a.message = (format!("{e:#}"), true);
                                     }
                                 }
+                                (EventKind::ConfigError, _) => {
+                                    if let Some(e) = &ev.error {
+                                        a.message = (e.clone(), true);
+                                    }
+                                }
                                 _ => return,
                             }
                         }

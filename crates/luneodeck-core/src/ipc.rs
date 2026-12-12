@@ -319,6 +319,9 @@ pub struct Event {
     /// Only for `slot_pressed`; the page or folder is in `status`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot: Option<SlotPress>,
+    /// Only for `config_error`: why a config file does not load.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 /// A key or dial touched on the deck in learn mode.
@@ -338,8 +341,10 @@ pub enum EventKind {
     ProfileChanged,
     /// Learn mode only.
     SlotPressed,
-    /// The config files changed and were reloaded.
+    /// The config files changed and were reloaded, or a load error is gone.
     ConfigChanged,
+    /// A config file does not load; the deck keeps the last valid config.
+    ConfigError,
 }
 
 impl Event {
@@ -356,6 +361,7 @@ impl Event {
             event,
             status: new.clone(),
             slot: None,
+            error: None,
         })
     }
 
@@ -365,6 +371,17 @@ impl Event {
             event: EventKind::ConfigChanged,
             status,
             slot: None,
+            error: None,
+        }
+    }
+
+    pub fn config_error(status: Status, error: impl Into<String>) -> Self {
+        Self {
+            v: VERSION,
+            event: EventKind::ConfigError,
+            status,
+            slot: None,
+            error: Some(error.into()),
         }
     }
 
@@ -374,6 +391,7 @@ impl Event {
             event: EventKind::SlotPressed,
             status,
             slot: Some(slot),
+            error: None,
         }
     }
 }
@@ -481,6 +499,16 @@ keys = [{ action = "system.lock" }]
             serde_json::to_string(&Response::error("nope"))?,
             r#"{"v":2,"ok":false,"error":"nope"}"#
         );
+        Ok(())
+    }
+
+    #[test]
+    fn config_error_event_wire_format() -> serde_json::Result<()> {
+        let json = serde_json::to_value(Event::config_error(status(), "bad toml"))?;
+        assert_eq!(json["event"], "config_error");
+        assert_eq!(json["error"], "bad toml");
+        let changed = serde_json::to_value(Event::config_changed(status()))?;
+        assert!(changed.get("error").is_none());
         Ok(())
     }
 

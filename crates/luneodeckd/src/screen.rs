@@ -248,6 +248,11 @@ impl Screen {
         }
     }
 
+    /// Why the config files do not load (the deck shows the last valid ones).
+    pub fn config_error(&self) -> Option<&str> {
+        self.store.error.as_deref()
+    }
+
     /// Returns whether the deck needs a redraw.
     pub fn reload_config(&mut self, runner: &dyn CommandRunner) -> bool {
         let configured = self.store.current.config.profile.clone();
