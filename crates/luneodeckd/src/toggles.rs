@@ -194,7 +194,9 @@ async fn command_state(state: &StateSource) -> Option<Toggle> {
             StateBuiltin::BluetoothPowered => crate::system::bluetooth_powered().await?,
             StateBuiltin::LuneoDnd
             | StateBuiltin::LuneoRecording
-            | StateBuiltin::LuneoDictating => crate::luneo::state(b).await?,
+            | StateBuiltin::LuneoDictating
+            | StateBuiltin::LuneoNightlight
+            | StateBuiltin::LuneoStayAwake => crate::luneo::state(b).await?,
         };
         return Some(Toggle { on, since: None });
     }

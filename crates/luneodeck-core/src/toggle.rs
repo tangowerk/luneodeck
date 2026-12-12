@@ -86,6 +86,10 @@ pub enum StateBuiltin {
     LuneoRecording,
     /// luneo's dictation records.
     LuneoDictating,
+    /// luneo's night light is on.
+    LuneoNightlight,
+    /// luneo keeps the session awake (no idle lock or suspend).
+    LuneoStayAwake,
 }
 
 fn json_bool(text: &str, key: &str) -> Option<bool> {

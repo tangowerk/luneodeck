@@ -282,8 +282,9 @@ pub enum Native {
     /// Runs the luneo action named in the argument; the binding's other
     /// args are its params (luneo's socket).
     LuneoRun,
-    /// Switches luneo's do-not-disturb.
-    LuneoDnd,
+    /// Runs the luneo action named in the argument without params: those
+    /// switch over (do not disturb, night light, stay awake).
+    LuneoToggle,
     /// Starts a screen recording in luneo (argument: target), or stops
     /// the running one.
     LuneoRecord,
@@ -304,7 +305,7 @@ impl Native {
             "next-output" => Self::NextOutput,
             "keyboard-backlight" => Self::KeyboardBacklight,
             "luneo-run" => Self::LuneoRun,
-            "luneo-dnd" => Self::LuneoDnd,
+            "luneo-toggle" => Self::LuneoToggle,
             "luneo-record" => Self::LuneoRecord,
             "luneo-dictate" => Self::LuneoDictate,
             _ => return None,
@@ -314,7 +315,7 @@ impl Native {
     /// Number of arguments the call takes.
     pub fn arity(self) -> usize {
         match self {
-            Self::PowerProfile | Self::LuneoRun | Self::LuneoRecord => 1,
+            Self::PowerProfile | Self::LuneoRun | Self::LuneoToggle | Self::LuneoRecord => 1,
             _ => 0,
         }
     }
@@ -334,7 +335,7 @@ impl Native {
             // luneo is found at the time of the press (it may start later).
             Self::NextOutput
             | Self::LuneoRun
-            | Self::LuneoDnd
+            | Self::LuneoToggle
             | Self::LuneoRecord
             | Self::LuneoDictate => &[],
         }
@@ -344,7 +345,7 @@ impl Native {
     pub fn is_luneo(self) -> bool {
         matches!(
             self,
-            Self::LuneoRun | Self::LuneoDnd | Self::LuneoRecord | Self::LuneoDictate
+            Self::LuneoRun | Self::LuneoToggle | Self::LuneoRecord | Self::LuneoDictate
         )
     }
 }

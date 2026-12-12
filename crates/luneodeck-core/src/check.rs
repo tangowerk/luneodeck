@@ -171,9 +171,24 @@ fn not_a(b: &Binding, slot: &str, catalog: &Catalog) -> String {
         || b.action.starts_with("structure.");
     if known {
         format!("{:?} cannot be used on a {slot}", b.action)
+    } else if let Some(new) = replacement(&b.action) {
+        format!("unknown action {:?} (now {new})", b.action)
     } else {
         format!("unknown action {:?}", b.action)
     }
+}
+
+/// What replaces an action of duckydeck's Omarchy era.
+fn replacement(old: &str) -> Option<&'static str> {
+    Some(match old {
+        "system.dnd" => "luneo.dnd",
+        "system.nightlight" => "luneo.nightlight",
+        "system.idle" => "luneo.stay_awake",
+        "system.dismiss_notifications" => "luneo.dismiss_notifications",
+        "system.panel" | "system.menu" => "luneo.run with action = \"panel.toggle\"",
+        "capture.screenrecording" | "capture.screenrecording_audio" => "luneo.record",
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
@@ -199,6 +214,25 @@ mod tests {
         let mut l = loaded("name = \"x\"\n[[pages]]");
         l.profiles.extend(Profile::defaults().unwrap());
         assert_eq!(problems(&l, &catalog), Vec::<String>::new());
+    }
+
+    #[test]
+    fn names_replacements_of_old_actions() {
+        let catalog = Catalog::builtin().unwrap();
+        let l = loaded(
+            r#"
+            name = "T"
+            [[pages]]
+            keys = [{ action = "system.nightlight" }, { action = "system.panel" }]
+            "#,
+        );
+        assert_eq!(
+            problems(&l, &catalog),
+            [
+                r#"profile "t", page 1, key 1: unknown action "system.nightlight" (now luneo.nightlight)"#,
+                r#"profile "t", page 1, key 2: unknown action "system.panel" (now luneo.run with action = "panel.toggle")"#,
+            ]
+        );
     }
 
     #[test]

@@ -1047,7 +1047,7 @@ impl Screen {
                 Exec::Native(call) if call.call.is_luneo() => {
                     let label = b.label.clone().unwrap_or_else(|| entry.label.clone());
                     let action = b.action.clone();
-                    let params = crate::luneo::params(&b.args);
+                    let params = crate::luneo::params(&entry.defaults, &b.args);
                     tokio::spawn(async move {
                         if let Err(e) = crate::luneo::call(&call, params).await {
                             notify_failed(&action, &label, &format!("{e:#}"));

@@ -121,6 +121,10 @@ fn state_of(builtin: StateBuiltin, v: &Value) -> Option<bool> {
             v.pointer("/dictation/recording")
                 .is_some_and(|r| !r.is_null()),
         ),
+        StateBuiltin::LuneoNightlight => {
+            v.pointer("/config/effective/display/nightlight")?.as_bool()
+        }
+        StateBuiltin::LuneoStayAwake => v.pointer("/idle/stay_awake")?.as_bool(),
         StateBuiltin::BluetoothPowered => None,
     }
 }
@@ -142,8 +146,8 @@ pub async fn call(call: &NativeCall, params: Value) -> Result<()> {
     let arg = |i: usize| call.args.get(i).map(String::as_str).unwrap_or_default();
     match call.call {
         Native::LuneoRun => run(arg(0), params).await,
-        // Without `on` luneo switches it over.
-        Native::LuneoDnd => run("notify.dnd", json!({})).await,
+        // Without params these switch over.
+        Native::LuneoToggle => run(arg(0), json!({})).await,
         Native::LuneoRecord => {
             let v = request("introspect", Value::Null).await?;
             if state_of(StateBuiltin::LuneoRecording, &v) == Some(true) {
@@ -168,12 +172,15 @@ pub async fn call(call: &NativeCall, params: Value) -> Result<()> {
     }
 }
 
-/// The binding's args as luneo params, without `action`.
-pub fn params(args: &toml::Table) -> Value {
-    let mut m = match serde_json::to_value(args) {
-        Ok(Value::Object(m)) => m,
-        _ => serde_json::Map::new(),
-    };
+/// luneo params for `luneo-run`: the entry's defaults, then the
+/// binding's args, without `action`.
+pub fn params(defaults: &toml::Table, args: &toml::Table) -> Value {
+    let mut m = serde_json::Map::new();
+    for t in [defaults, args] {
+        if let Ok(Value::Object(o)) = serde_json::to_value(t) {
+            m.extend(o);
+        }
+    }
     m.remove("action");
     Value::Object(m)
 }
@@ -286,13 +293,24 @@ mod tests {
         let idle = json!({ "capture": { "recording": null }, "dictation": null });
         assert_eq!(state_of(StateBuiltin::LuneoRecording, &idle), Some(false));
         assert_eq!(state_of(StateBuiltin::LuneoDnd, &idle), None);
+        let more = json!({
+            "config": { "effective": { "display": { "nightlight": true } } },
+            "idle": { "stay_awake": false },
+        });
+        assert_eq!(state_of(StateBuiltin::LuneoNightlight, &more), Some(true));
+        assert_eq!(state_of(StateBuiltin::LuneoStayAwake, &more), Some(false));
     }
 
     #[test]
     fn run_params_without_action() {
         let args: toml::Table =
             toml::from_str("action = \"audio.volume\"\ntarget = \"output\"\ndelta = 5").unwrap();
-        assert_eq!(params(&args), json!({ "target": "output", "delta": 5 }));
+        let defaults: toml::Table =
+            toml::from_str("action = \"panel.toggle\"\nall = true").unwrap();
+        assert_eq!(
+            params(&defaults, &args),
+            json!({ "target": "output", "delta": 5, "all": true })
+        );
     }
 
     #[test]

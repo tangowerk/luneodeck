@@ -85,7 +85,7 @@ pub async fn call(c: &NativeCall) -> Result<()> {
             set_brightness(&dev, backlight::next_step(now, max)).await
         }
         Native::NextOutput => bail!("the audio output is switched by the audio worker"),
-        Native::LuneoRun | Native::LuneoDnd | Native::LuneoRecord | Native::LuneoDictate => {
+        Native::LuneoRun | Native::LuneoToggle | Native::LuneoRecord | Native::LuneoDictate => {
             bail!("luneo calls go over luneo's socket")
         }
     }

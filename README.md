@@ -163,7 +163,7 @@ accent = "#ff8a3d"        # optional: lighter_background, muted, red, mode = "li
 | `media` | `play_pause`, `next`, `previous`, `output_switch`, `volume_up`, `volume_down`, `mute`, `mic_mute` (keys); `volume`, `mic`, `app_volume` (dials) |
 | `display` | `brightness_up`, `brightness_down` (keys); `brightness` (dial) |
 | `window` (dial, Hyprland) | `workspace_scroll` |
-| `luneo` (with [luneo](https://github.com/tangowerk/luneo) running) | `dnd`, `record` (`target = "select" \| "monitor" \| "window"`), `dictate`, `run` (any luneo action: `action = "<name>"`, the other args are its params) |
+| `luneo` (with [luneo](https://github.com/tangowerk/luneo) running) | `dnd`, `nightlight`, `stay_awake`, `dismiss_notifications`, `record` (`target = "select" \| "monitor" \| "window"`), `dictate`, `run` (any luneo action: `action = "<name>"`, the other args are its params) |
 | `structure` | `folder`, `page`, `back`, `profile`, `multi`, `toggle`; `page_scroll` (dial) |
 | `script` | your own scripts, see below |
 

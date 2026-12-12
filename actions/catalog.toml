@@ -207,7 +207,8 @@ raw      = ["expr"]
 [luneo.run]
 label    = "luneo action"
 icon     = "bolt"
-# The binding's other args go to the action as its params, e.g.
+# The entry's defaults and the binding's other args go to the action as
+# its params, e.g.
 # args = { action = "audio.volume", target = "output", delta = 5 }.
 native   = ["luneo-run", "{action}"]
 defaults = { action = "panel.toggle" }
@@ -215,8 +216,26 @@ defaults = { action = "panel.toggle" }
 [luneo.dnd]
 label  = "Do not disturb"
 icon   = { on = "dnd", off = "notifications" }
-native = ["luneo-dnd"]
+native = ["luneo-toggle", "notify.dnd"]
 state  = { builtin = "luneo-dnd", refresh = ["luneo"] }
+
+[luneo.nightlight]
+label  = "Night light"
+icon   = { on = "nightlight", off = "nightlight-off" }
+native = ["luneo-toggle", "display.nightlight"]
+state  = { builtin = "luneo-nightlight", refresh = ["luneo"] }
+
+[luneo.stay_awake]
+label  = "Stay awake"
+icon   = { on = "idle-inhibit", off = "idle-inhibit-off" }
+native = ["luneo-toggle", "idle.stay_awake"]
+state  = { builtin = "luneo-stay-awake", refresh = ["luneo"] }
+
+[luneo.dismiss_notifications]
+label    = "Dismiss all"
+icon     = "notifications-dismiss"
+native   = ["luneo-run", "notify.dismiss"]
+defaults = { all = true }
 
 [luneo.record]
 label    = "Record"
