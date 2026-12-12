@@ -290,6 +290,9 @@ pub enum Native {
     LuneoRecord,
     /// Starts or stops luneo's dictation.
     LuneoDictate,
+    /// Answers the oldest open agent question in luneo (argument: `allow`
+    /// or `deny`).
+    LuneoAnswer,
 }
 
 impl Native {
@@ -308,6 +311,7 @@ impl Native {
             "luneo-toggle" => Self::LuneoToggle,
             "luneo-record" => Self::LuneoRecord,
             "luneo-dictate" => Self::LuneoDictate,
+            "luneo-answer" => Self::LuneoAnswer,
             _ => return None,
         })
     }
@@ -315,7 +319,11 @@ impl Native {
     /// Number of arguments the call takes.
     pub fn arity(self) -> usize {
         match self {
-            Self::PowerProfile | Self::LuneoRun | Self::LuneoToggle | Self::LuneoRecord => 1,
+            Self::PowerProfile
+            | Self::LuneoRun
+            | Self::LuneoToggle
+            | Self::LuneoRecord
+            | Self::LuneoAnswer => 1,
             _ => 0,
         }
     }
@@ -337,7 +345,8 @@ impl Native {
             | Self::LuneoRun
             | Self::LuneoToggle
             | Self::LuneoRecord
-            | Self::LuneoDictate => &[],
+            | Self::LuneoDictate
+            | Self::LuneoAnswer => &[],
         }
     }
 
@@ -345,7 +354,11 @@ impl Native {
     pub fn is_luneo(self) -> bool {
         matches!(
             self,
-            Self::LuneoRun | Self::LuneoToggle | Self::LuneoRecord | Self::LuneoDictate
+            Self::LuneoRun
+                | Self::LuneoToggle
+                | Self::LuneoRecord
+                | Self::LuneoDictate
+                | Self::LuneoAnswer
         )
     }
 }

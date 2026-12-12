@@ -250,3 +250,26 @@ label  = "Dictate"
 icon   = { on = "record-stop", off = "microphone-2" }
 native = ["luneo-dictate"]
 state  = { builtin = "luneo-dictating", refresh = ["luneo"], alert = true }
+
+# Waiting agents (luneo 0.x with `state/1`): the agent key shows the oldest
+# open permission question ("project · tool") in red, otherwise how many
+# agents work; a press opens luneo's panel. Allow and deny answer that
+# question.
+[luneo.agent]
+label  = "Agents"
+icon   = { on = "question-mark", off = "robot-face" }
+native = ["luneo-run", "panel.toggle"]
+state  = { builtin = "luneo-asking", refresh = ["luneo"], alert = true }
+text   = { builtin = "luneo-agent", refresh = ["luneo"] }
+
+[luneo.allow]
+label  = "Allow"
+icon   = { on = "thumb-up", off = "thumb-up" }
+native = ["luneo-answer", "allow"]
+state  = { builtin = "luneo-asking", refresh = ["luneo"] }
+
+[luneo.deny]
+label  = "Deny"
+icon   = { on = "thumb-down", off = "thumb-down" }
+native = ["luneo-answer", "deny"]
+state  = { builtin = "luneo-asking", refresh = ["luneo"], alert = true }

@@ -196,7 +196,8 @@ async fn command_state(state: &StateSource) -> Option<Toggle> {
             | StateBuiltin::LuneoRecording
             | StateBuiltin::LuneoDictating
             | StateBuiltin::LuneoNightlight
-            | StateBuiltin::LuneoStayAwake => crate::luneo::state(b).await?,
+            | StateBuiltin::LuneoStayAwake
+            | StateBuiltin::LuneoAsking => crate::luneo::state(b).await?,
         };
         return Some(Toggle { on, since: None });
     }

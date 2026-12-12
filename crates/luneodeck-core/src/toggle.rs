@@ -90,6 +90,8 @@ pub enum StateBuiltin {
     LuneoNightlight,
     /// luneo keeps the session awake (no idle lock or suspend).
     LuneoStayAwake,
+    /// An agent waits for a permission answer (luneo's `state`).
+    LuneoAsking,
 }
 
 fn json_bool(text: &str, key: &str) -> Option<bool> {

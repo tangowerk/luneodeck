@@ -128,6 +128,7 @@ async fn read(
         Some(Builtin::AudioOutput) => return output.clone(),
         Some(Builtin::BluetoothDevice) => return system::bluetooth_devices().await,
         Some(Builtin::PowerProfile) => return system::power_profile().await,
+        Some(Builtin::LuneoAgent) => return crate::luneo::agent_text().await,
         _ => {}
     }
     let r = s.read(&TokioRunner).await;

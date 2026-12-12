@@ -1,6 +1,7 @@
 //! luneo (the desktop shell, optional) over its socket: actions on key
-//! presses, toggle states from `introspect`, and a watcher that refreshes
-//! those states on luneo's events. luneo is found at runtime
+//! presses (with `origin = "luneodeck"` for luneo's journal), toggle states
+//! from `introspect`, waiting agents from `state` (schema `state/1`), and a
+//! watcher that refreshes those on luneo's events. luneo is found at runtime
 //! (`$XDG_RUNTIME_DIR/luneo-$WAYLAND_DISPLAY.sock`); without it luneo keys
 //! show no state and a press says that luneo is not running. Nothing is
 //! polled: the watcher waits on inotify for the socket to appear.
@@ -23,8 +24,11 @@ use crate::texts;
 
 /// Longest wait for one answer of luneo.
 const TIMEOUT: Duration = Duration::from_secs(5);
-/// luneo events that may change a luneo key's state.
-const EVENTS: [&str; 2] = ["config", "capture"];
+/// luneo events that may change a luneo key's state (`state.` = every
+/// `state.<area>` event; older luneo versions just never send it).
+const EVENTS: [&str; 3] = ["config", "capture", "state."];
+/// Journal origin of everything luneodeck runs in luneo.
+const ORIGIN: &str = "luneodeck";
 
 /// luneo's sockets to try, best first: the one of our Wayland display, or
 /// without one (a systemd service may lack it) every luneo socket, newest
@@ -108,7 +112,67 @@ async fn request(method: &str, params: Value) -> Result<Value> {
 }
 
 async fn run(name: &str, params: Value) -> Result<()> {
-    request("action.run", json!({ "name": name, "params": params })).await?;
+    let with_origin = json!({ "name": name, "params": params, "origin": ORIGIN });
+    match request("action.run", with_origin).await {
+        // luneo before `state/1` refuses the unknown field.
+        Err(e) if format!("{e:#}").contains("origin") => {
+            request("action.run", json!({ "name": name, "params": params })).await?;
+        }
+        r => {
+            r?;
+        }
+    }
+    Ok(())
+}
+
+/// The oldest open permission question in a `state` answer.
+fn oldest_ask(v: &Value) -> Option<&Value> {
+    v.pointer("/agents/asks")?
+        .as_array()?
+        .iter()
+        .min_by_key(|a| a.get("since").and_then(Value::as_u64).unwrap_or(u64::MAX))
+}
+
+/// Agent key text from a `state` answer: the oldest question as
+/// "project · tool", else "N working", else nothing.
+fn agent_text_of(v: &Value) -> Option<String> {
+    if let Some(a) = oldest_ask(v) {
+        let field = |k: &str| a.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
+        return Some(match (field("project"), field("tool")) {
+            (Some(p), Some(t)) => format!("{p} · {t}"),
+            (Some(x), None) | (None, Some(x)) => x.to_owned(),
+            (None, None) => "question".to_owned(),
+        });
+    }
+    let working = v
+        .pointer("/agents/sessions")?
+        .as_array()?
+        .iter()
+        .filter(|s| s.get("phase").and_then(Value::as_str) == Some("working"))
+        .count();
+    (working > 0).then(|| format!("{working} working"))
+}
+
+/// Text of the agent key; `None` without luneo (or one without `state`).
+pub async fn agent_text() -> Option<String> {
+    match request("state", Value::Null).await {
+        Ok(v) => agent_text_of(&v),
+        Err(e) => {
+            tracing::debug!(error = %e, "luneo agents unknown");
+            None
+        }
+    }
+}
+
+/// Answers the oldest open question (`session.answer`).
+async fn answer(allow: bool) -> Result<()> {
+    let v = request("state", Value::Null).await?;
+    let ask = oldest_ask(&v).context("no agent is waiting for an answer")?;
+    let pid = ask
+        .get("pid")
+        .and_then(Value::as_u64)
+        .context("luneo knows no session for the open question")?;
+    request("session.answer", json!({ "pid": pid, "allow": allow })).await?;
     Ok(())
 }
 
@@ -125,12 +189,21 @@ fn state_of(builtin: StateBuiltin, v: &Value) -> Option<bool> {
             v.pointer("/config/effective/display/nightlight")?.as_bool()
         }
         StateBuiltin::LuneoStayAwake => v.pointer("/idle/stay_awake")?.as_bool(),
-        StateBuiltin::BluetoothPowered => None,
+        StateBuiltin::LuneoAsking | StateBuiltin::BluetoothPowered => None,
     }
 }
 
 /// A luneo toggle state; `None` without luneo.
 pub async fn state(builtin: StateBuiltin) -> Option<bool> {
+    if builtin == StateBuiltin::LuneoAsking {
+        return match request("state", Value::Null).await {
+            Ok(v) => Some(oldest_ask(&v).is_some()),
+            Err(e) => {
+                tracing::debug!(error = %e, "luneo agents unknown");
+                None
+            }
+        };
+    }
     match request("introspect", Value::Null).await {
         Ok(v) => state_of(builtin, &v),
         Err(e) => {
@@ -168,6 +241,11 @@ pub async fn call(call: &NativeCall, params: Value) -> Result<()> {
                 run("dictate.start", json!({})).await
             }
         }
+        Native::LuneoAnswer => match arg(0) {
+            "allow" => answer(true).await,
+            "deny" => answer(false).await,
+            a => bail!("luneo-answer takes allow or deny, not {a:?}"),
+        },
         other => bail!("{other:?} is not a luneo call"),
     }
 }
@@ -299,6 +377,29 @@ mod tests {
         });
         assert_eq!(state_of(StateBuiltin::LuneoNightlight, &more), Some(true));
         assert_eq!(state_of(StateBuiltin::LuneoStayAwake, &more), Some(false));
+    }
+
+    #[test]
+    fn agents_from_state() {
+        let v = json!({ "schema": "state/1", "agents": {
+            "asks": [
+                { "session": "b", "pid": 22, "project": "luneo", "tool": "Edit", "target": "x", "since": 200 },
+                { "session": "a", "pid": 11, "project": "luneodeck", "tool": "Bash", "target": "y", "since": 100 },
+            ],
+            "sessions": [{ "pid": 11, "phase": "needs_you" }, { "pid": 33, "phase": "working" }],
+        }});
+        assert_eq!(oldest_ask(&v).and_then(|a| a["pid"].as_u64()), Some(11));
+        assert_eq!(agent_text_of(&v).as_deref(), Some("luneodeck · Bash"));
+        let busy = json!({ "agents": { "asks": [], "sessions": [
+            { "pid": 1, "phase": "working" }, { "pid": 2, "phase": "working" }, { "pid": 3, "phase": "done" },
+        ]}});
+        assert!(oldest_ask(&busy).is_none());
+        assert_eq!(agent_text_of(&busy).as_deref(), Some("2 working"));
+        let idle = json!({ "agents": { "asks": [], "sessions": [] } });
+        assert_eq!(agent_text_of(&idle), None);
+        let unknown =
+            json!({ "agents": { "asks": [{ "since": 5, "pid": null }], "sessions": [] } });
+        assert_eq!(agent_text_of(&unknown).as_deref(), Some("question"));
     }
 
     #[test]

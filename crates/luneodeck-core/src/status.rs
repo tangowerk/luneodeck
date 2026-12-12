@@ -43,6 +43,9 @@ pub enum Builtin {
     PowerProfile,
     /// Keyboard backlight step from sysfs ("2/3"), only if there is one.
     KeyboardBacklight,
+    /// The oldest open agent question ("project · tool"), else how many
+    /// agents work (luneo's `state`).
+    LuneoAgent,
 }
 
 /// A read status text.
@@ -115,9 +118,12 @@ impl TextSource {
     /// or the system bus are the daemon's to fill in; here they are empty.
     pub async fn read(&self, runner: &dyn CommandRunner) -> Reading {
         match self.builtin {
-            Some(Builtin::AudioOutput | Builtin::BluetoothDevice | Builtin::PowerProfile) => {
-                Reading::from(None)
-            }
+            Some(
+                Builtin::AudioOutput
+                | Builtin::BluetoothDevice
+                | Builtin::PowerProfile
+                | Builtin::LuneoAgent,
+            ) => Reading::from(None),
             Some(Builtin::KeyboardBacklight) => {
                 backlight::keyboard_text(Path::new(backlight::LEDS_DIR)).into()
             }

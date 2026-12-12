@@ -163,7 +163,7 @@ accent = "#ff8a3d"        # optional: lighter_background, muted, red, mode = "li
 | `media` | `play_pause`, `next`, `previous`, `output_switch`, `volume_up`, `volume_down`, `mute`, `mic_mute` (keys); `volume`, `mic`, `app_volume` (dials) |
 | `display` | `brightness_up`, `brightness_down` (keys); `brightness` (dial) |
 | `window` (dial, Hyprland) | `workspace_scroll` |
-| `luneo` (with [luneo](https://github.com/tangowerk/luneo) running) | `dnd`, `nightlight`, `stay_awake`, `dismiss_notifications`, `record` (`target = "select" \| "monitor" \| "window"`), `dictate`, `run` (any luneo action: `action = "<name>"`, the other args are its params) |
+| `luneo` (with [luneo](https://github.com/tangowerk/luneo) running) | `dnd`, `nightlight`, `stay_awake`, `dismiss_notifications`, `record` (`target = "select" \| "monitor" \| "window"`), `dictate`, `run` (any luneo action: `action = "<name>"`, the other args are its params), `agent` (oldest waiting permission question of a Claude Code agent as "project · tool", else how many work; press opens luneo's panel), `allow` / `deny` (answer that question; these three need a luneo with `state/1`) |
 | `structure` | `folder`, `page`, `back`, `profile`, `multi`, `toggle`; `page_scroll` (dial) |
 | `script` | your own scripts, see below |
 

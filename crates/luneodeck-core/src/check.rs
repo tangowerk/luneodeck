@@ -187,6 +187,7 @@ fn replacement(old: &str) -> Option<&'static str> {
         "system.dismiss_notifications" => "luneo.dismiss_notifications",
         "system.panel" | "system.menu" => "luneo.run with action = \"panel.toggle\"",
         "capture.screenrecording" | "capture.screenrecording_audio" => "luneo.record",
+        "system.agent" => "luneo.agent",
         _ => return None,
     })
 }

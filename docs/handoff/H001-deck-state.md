@@ -5,7 +5,7 @@
 | Von | luneodeck (Stream-Deck-Daemon) |
 | An | luneo-Entwicklung |
 | Stand | 2026-12-12, Fassung 1, gegen luneo main 306740e |
-| Status | Vorschlag; Einplanung entscheidet der Nutzer |
+| Status | Umgesetzt: luneo 66e225f (`state/1`, `state.*`, `origin`); luneodeck nutzt es seit P4b (Agent-, Erlauben-, Ablehnen-Taste, `origin = "luneodeck"`, Diktat-Taste folgt `state.dictation`) |
 
 ## Ausgangslage
 
