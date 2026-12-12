@@ -89,7 +89,8 @@ pub async fn call(c: &NativeCall) -> Result<()> {
         | Native::LuneoToggle
         | Native::LuneoRecord
         | Native::LuneoDictate
-        | Native::LuneoAnswer => {
+        | Native::LuneoAnswer
+        | Native::LuneoSession => {
             bail!("luneo calls go over luneo's socket")
         }
     }

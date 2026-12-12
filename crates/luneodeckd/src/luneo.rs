@@ -20,6 +20,7 @@ use tokio::net::UnixStream;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_stream::StreamExt;
 
+use crate::device::DeckEvent;
 use crate::texts;
 
 /// Longest wait for one answer of luneo.
@@ -176,6 +177,127 @@ async fn answer(allow: bool) -> Result<()> {
     Ok(())
 }
 
+/// Phase of an agent session (`state/1` names).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    Working,
+    /// Waits for an answer (an open permission question or a prompt).
+    NeedsYou,
+    Done,
+    Other,
+}
+
+/// An open agent session, as a session key shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Session {
+    pub pid: u64,
+    pub project: String,
+    pub phase: Phase,
+}
+
+/// Agent sessions in start order (by pid), so keys keep their session
+/// while others come and go.
+pub type Sessions = Vec<Session>;
+
+/// Sessions from a `state` answer; a session with an open question counts
+/// as waiting whatever its phase.
+fn sessions_of(v: &Value) -> Sessions {
+    let asking: Vec<u64> = v
+        .pointer("/agents/asks")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|a| a.get("pid")?.as_u64())
+        .collect();
+    let mut list: Sessions = v
+        .pointer("/agents/sessions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|s| {
+            let pid = s.get("pid")?.as_u64()?;
+            let text = |k: &str| s.get(k).and_then(Value::as_str).filter(|t| !t.is_empty());
+            let phase = match s.get("phase").and_then(Value::as_str) {
+                _ if asking.contains(&pid) => Phase::NeedsYou,
+                Some("working") => Phase::Working,
+                Some("needs_you") => Phase::NeedsYou,
+                Some("done") => Phase::Done,
+                _ => Phase::Other,
+            };
+            Some(Session {
+                pid,
+                project: text("project").or(text("name")).unwrap_or("?").to_owned(),
+                phase,
+            })
+        })
+        .collect();
+    list.sort_by_key(|s| s.pid);
+    list
+}
+
+/// The open agent sessions; empty without luneo.
+async fn sessions() -> Sessions {
+    match request("state", Value::Null).await {
+        Ok(v) => sessions_of(&v),
+        Err(e) => {
+            tracing::debug!(error = %e, "luneo sessions unknown");
+            Sessions::new()
+        }
+    }
+}
+
+/// Reads the sessions again on every nudge (bursts read once) and sends
+/// them on when they changed.
+async fn follow_sessions(
+    mut nudges: tokio::sync::mpsc::UnboundedReceiver<()>,
+    events: UnboundedSender<DeckEvent>,
+) {
+    let mut shown = Sessions::new();
+    while nudges.recv().await.is_some() {
+        while nudges.try_recv().is_ok() {}
+        let now = sessions().await;
+        if now != shown {
+            shown = now;
+            if events.send(DeckEvent::Sessions(shown.clone())).is_err() {
+                return;
+            }
+        }
+    }
+}
+
+/// Jumps to the terminal of session `n` (from 1), like a click on it in
+/// luneo's panel: with islands on by flying there.
+async fn jump(n: &str) -> Result<()> {
+    let n: usize = n
+        .parse()
+        .ok()
+        .filter(|&n| n > 0)
+        .with_context(|| format!("luneo-session takes a number from 1, not {n:?}"))?;
+    let list = sessions_of(&request("state", Value::Null).await?);
+    let pid = list
+        .get(n - 1)
+        .with_context(|| format!("no agent session {n} (luneo has {})", list.len()))?
+        .pid;
+    let v = request("introspect", Value::Null).await?;
+    let window = v
+        .pointer("/agents/sessions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|s| s.get("pid").and_then(Value::as_u64) == Some(pid))
+        .and_then(|s| s.get("window")?.as_str())
+        .context("luneo knows no window for this session")?
+        .to_owned();
+    if v.pointer("/config/effective/desktop/islands")
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
+        run("island.go", json!({ "to": window })).await
+    } else {
+        run("window.focus", json!({ "address": window })).await
+    }
+}
+
 /// A state from luneo's `introspect` answer.
 fn state_of(builtin: StateBuiltin, v: &Value) -> Option<bool> {
     match builtin {
@@ -246,6 +368,7 @@ pub async fn call(call: &NativeCall, params: Value) -> Result<()> {
             "deny" => answer(false).await,
             a => bail!("luneo-answer takes allow or deny, not {a:?}"),
         },
+        Native::LuneoSession => jump(arg(0)).await,
         other => bail!("{other:?} is not a luneo call"),
     }
 }
@@ -264,12 +387,16 @@ pub fn params(defaults: &toml::Table, args: &toml::Table) -> Value {
 }
 
 /// Keeps a subscription to luneo while it runs and refreshes the luneo
-/// toggles and texts on its events, when it starts and when it stops.
+/// toggles, texts and agent sessions on its events, when it starts and
+/// when it stops.
 pub async fn watch(
     catalog: Catalog,
     texts: UnboundedSender<texts::Msg>,
     toggles: UnboundedSender<String>,
+    events: UnboundedSender<DeckEvent>,
 ) {
+    let (nudge, nudges) = tokio::sync::mpsc::unbounded_channel();
+    tokio::spawn(follow_sessions(nudges, events));
     let ids: Vec<String> = catalog
         .iter()
         .filter(|(_, e)| {
@@ -280,6 +407,7 @@ pub async fn watch(
         .map(|(id, _)| id.clone())
         .collect();
     let refresh = || {
+        let _ = nudge.send(());
         let _ = texts.send(texts::Msg::Event(Trigger::Luneo));
         for id in &ids {
             let _ = toggles.send(id.clone());
@@ -420,5 +548,34 @@ mod tests {
         assert_eq!(result(&ok).unwrap(), json!({ "effect": "x" }));
         let err = json!({ "id": 1, "ok": false, "error": { "code": "unknown_action", "message": "no such action" } });
         assert_eq!(result(&err).unwrap_err().to_string(), "no such action");
+    }
+
+    #[test]
+    fn sessions_in_start_order() {
+        let v = json!({ "schema": "state/1", "agents": {
+            "asks": [{ "session": "c", "pid": 30, "project": "luneo", "tool": "Edit", "since": 5 }],
+            "sessions": [
+                { "pid": 30, "project": "luneo", "phase": "working" },
+                { "pid": 10, "project": "luneodeck", "phase": "done" },
+                { "pid": 20, "project": "", "name": "Scratch", "phase": "needs_you" },
+                { "pid": 40, "phase": "compacting" },
+                { "project": "no pid" },
+            ],
+        }});
+        let s = sessions_of(&v);
+        let got: Vec<(u64, &str, Phase)> = s
+            .iter()
+            .map(|s| (s.pid, s.project.as_str(), s.phase))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (10, "luneodeck", Phase::Done),
+                (20, "Scratch", Phase::NeedsYou),
+                (30, "luneo", Phase::NeedsYou),
+                (40, "?", Phase::Other),
+            ]
+        );
+        assert!(sessions_of(&json!({})).is_empty());
     }
 }

@@ -273,3 +273,13 @@ label  = "Deny"
 icon   = { on = "thumb-down", off = "thumb-down" }
 native = ["luneo-answer", "deny"]
 state  = { builtin = "luneo-asking", refresh = ["luneo"], alert = true }
+
+# One key per agent session (luneo with `state/1`): key n shows the n-th
+# open session in start order (project name; red with a question mark
+# while it waits for you, a check mark when it is done) and jumps to its
+# terminal. Put n = 1, 2, 3 … on a row of keys.
+[luneo.session]
+label    = "Session"
+icon     = "robot-face"
+native   = ["luneo-session", "{n}"]
+defaults = { n = 1 }

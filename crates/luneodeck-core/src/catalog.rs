@@ -293,6 +293,9 @@ pub enum Native {
     /// Answers the oldest open agent question in luneo (argument: `allow`
     /// or `deny`).
     LuneoAnswer,
+    /// Jumps to the terminal of the n-th agent session in luneo (argument:
+    /// n, from 1; sessions in start order).
+    LuneoSession,
 }
 
 impl Native {
@@ -312,6 +315,7 @@ impl Native {
             "luneo-record" => Self::LuneoRecord,
             "luneo-dictate" => Self::LuneoDictate,
             "luneo-answer" => Self::LuneoAnswer,
+            "luneo-session" => Self::LuneoSession,
             _ => return None,
         })
     }
@@ -323,7 +327,8 @@ impl Native {
             | Self::LuneoRun
             | Self::LuneoToggle
             | Self::LuneoRecord
-            | Self::LuneoAnswer => 1,
+            | Self::LuneoAnswer
+            | Self::LuneoSession => 1,
             _ => 0,
         }
     }
@@ -346,7 +351,8 @@ impl Native {
             | Self::LuneoToggle
             | Self::LuneoRecord
             | Self::LuneoDictate
-            | Self::LuneoAnswer => &[],
+            | Self::LuneoAnswer
+            | Self::LuneoSession => &[],
         }
     }
 
@@ -359,6 +365,7 @@ impl Native {
                 | Self::LuneoRecord
                 | Self::LuneoDictate
                 | Self::LuneoAnswer
+                | Self::LuneoSession
         )
     }
 }

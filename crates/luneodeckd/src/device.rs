@@ -41,6 +41,8 @@ pub enum DeckEvent {
     RunStep(luneodeck_core::config::Binding, bool),
     /// A catalog toggle (night light, recording …) changed state.
     Toggles(crate::toggles::Toggles),
+    /// luneo's agent sessions changed (session keys).
+    Sessions(crate::luneo::Sessions),
     /// Status texts of catalog actions changed.
     Texts(crate::texts::Texts),
     /// What script actions want their keys to show.

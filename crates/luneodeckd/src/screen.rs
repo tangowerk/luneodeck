@@ -69,6 +69,8 @@ pub struct Tasks {
 }
 
 const APP_ACTION: &str = "launcher.app";
+/// A key showing luneo's n-th agent session.
+const SESSION_ACTION: &str = "luneo.session";
 
 /// A built-in icon, or an app or user icon loaded from disk (SVG or PNG).
 enum Icon {
@@ -121,6 +123,8 @@ pub struct Screen {
     toggle_tx: UnboundedSender<String>,
     texts: Texts,
     text_tx: UnboundedSender<texts::Msg>,
+    /// luneo's agent sessions for session keys.
+    sessions: crate::luneo::Sessions,
     /// Scripts found in the script directory, by action id.
     scripts: BTreeMap<String, Script>,
     /// What scripts want their keys to show.
@@ -175,6 +179,7 @@ impl Screen {
             toggle_tx: tasks.toggles,
             texts: Texts::new(),
             text_tx: tasks.texts,
+            sessions: crate::luneo::Sessions::new(),
             scripts: BTreeMap::new(),
             script_states: scripts::States::new(),
             script_tx: tasks.scripts,
@@ -634,6 +639,18 @@ impl Screen {
     }
 
     /// Returns whether a shown key changed.
+    pub fn set_sessions(&mut self, s: crate::luneo::Sessions) -> bool {
+        let keys = self.nav.keys(&self.store.current);
+        let changed = keys
+            .iter()
+            .flatten()
+            .filter_map(session_slot)
+            .any(|n| self.sessions.get(n) != s.get(n));
+        self.sessions = s;
+        changed
+    }
+
+    /// Returns whether a shown key changed.
     pub fn set_texts(&mut self, t: Texts) -> bool {
         let keys = self.nav.keys(&self.store.current);
         let changed = keys
@@ -1022,6 +1039,12 @@ impl Screen {
             let _ = self.media_tx.send(mpris::Press { key, wanted });
             return;
         }
+        if let Some(n) = session_slot(b)
+            && self.sessions.get(n).is_none()
+        {
+            tracing::debug!(n = n + 1, "no agent session on this key");
+            return;
+        }
         let Some(entry) = self.catalog.get(&b.action) else {
             tracing::info!(action = %b.action, "action not implemented yet");
             return;
@@ -1120,6 +1143,9 @@ impl Screen {
             };
             return to_image(self.renderer.glyph_key(&self.theme, &view)?);
         }
+        if let Some(n) = binding.as_ref().and_then(session_slot) {
+            return self.session_key(n, binding.as_ref().and_then(|b| b.label.as_deref()), bg);
+        }
         let label = binding.as_ref().map(|b| self.label(b));
         let icon = binding.as_ref().and_then(|b| self.icon(b));
         let view = KeyView {
@@ -1148,6 +1174,35 @@ impl Screen {
         let img = to_image(self.renderer.key(&self.theme, &view)?)?;
         debug_assert_eq!(img.width(), KEY_SIZE);
         Ok(img)
+    }
+
+    /// Key of agent session `n` (from 0): its project, red with a question
+    /// mark while it waits for an answer, a check mark when done; empty
+    /// brackets without one.
+    fn session_key(&mut self, n: usize, label: Option<&str>, bg: Role) -> Result<RgbImage> {
+        use crate::luneo::Phase;
+        let view = match self.sessions.get(n) {
+            None => KeyView {
+                fg: Role::Muted,
+                bg,
+                ..KeyView::default()
+            },
+            Some(s) => {
+                let (icon, fg) = match s.phase {
+                    Phase::NeedsYou => ("question-mark", Role::Red),
+                    Phase::Working => ("robot-face", Role::Accent),
+                    Phase::Done => ("check", Role::Foreground),
+                    Phase::Other => ("robot-face", Role::Foreground),
+                };
+                KeyView {
+                    icon: icons::get(icon),
+                    label: Some(label.unwrap_or(&s.project)),
+                    fg,
+                    bg,
+                }
+            }
+        };
+        to_image(self.renderer.key(&self.theme, &view)?)
     }
 
     /// Strip segment above encoder `seg`: icon and label of its dial, or
@@ -1431,6 +1486,15 @@ fn load_theme() -> Option<Theme> {
 }
 
 /// Shell notification for a catalog command that failed right away.
+/// Session index (from 0) of a session key.
+fn session_slot(b: &Binding) -> Option<usize> {
+    if b.action != SESSION_ACTION {
+        return None;
+    }
+    let n = b.args.get("n").and_then(|v| v.as_integer()).unwrap_or(1);
+    usize::try_from(n).ok()?.checked_sub(1)
+}
+
 fn notify_failed(action: &str, label: &str, reason: &str) {
     tracing::warn!(%action, %reason, "action failed");
     TokioRunner.notify(&luneodeck_core::Notification::new(

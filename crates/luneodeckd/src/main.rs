@@ -97,6 +97,7 @@ async fn main() -> Result<()> {
         catalog.clone(),
         text_tx.clone(),
         toggle_tx.clone(),
+        tx.clone(),
     ));
     luneodeck_core::check::notify_problems(&store.all, &catalog, &runner);
     let (script_tx, script_rx) = mpsc::unbounded_channel();
@@ -266,6 +267,14 @@ async fn main() -> Result<()> {
                     && let Err(e) = painter.draw_keys(d)
                 {
                     tracing::warn!(error = %e, "redraw after toggle change failed");
+                }
+            }
+            DeckEvent::Sessions(s) => {
+                if painter.set_sessions(s)
+                    && let Some(d) = &mut deck
+                    && let Err(e) = painter.draw_keys(d)
+                {
+                    tracing::warn!(error = %e, "redraw after agent session change failed");
                 }
             }
             DeckEvent::Texts(t) => {
