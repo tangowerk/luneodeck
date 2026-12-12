@@ -49,7 +49,7 @@ keys = [
   { action = "system.power_profile", args = { profile = "performance" }, label = "Fast" },
   { action = "system.keyboard_backlight" },
   { action = "window.pseudo" },
-  { action = "window.scratchpad" },
+  { action = "window.to_monitor" },
   { action = "window.move_to_workspace", args = { n = 1 } },
   { action = "structure.folder", args = { folder = "power" }, label = "Power", icon = "power" },
 ]
