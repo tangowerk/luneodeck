@@ -8,6 +8,7 @@ mod hyprland;
 mod input;
 mod ipc;
 mod levels;
+mod luneo;
 mod mpris;
 mod notify;
 mod screen;
@@ -88,6 +89,11 @@ async fn main() -> Result<()> {
         });
     }
     tokio::spawn(dbuswatch::run(
+        catalog.clone(),
+        text_tx.clone(),
+        toggle_tx.clone(),
+    ));
+    tokio::spawn(luneo::watch(
         catalog.clone(),
         text_tx.clone(),
         toggle_tx.clone(),

@@ -279,6 +279,16 @@ pub enum Native {
     NextOutput,
     /// Keyboard light one step up, after the highest off (logind).
     KeyboardBacklight,
+    /// Runs the luneo action named in the argument; the binding's other
+    /// args are its params (luneo's socket).
+    LuneoRun,
+    /// Switches luneo's do-not-disturb.
+    LuneoDnd,
+    /// Starts a screen recording in luneo (argument: target), or stops
+    /// the running one.
+    LuneoRecord,
+    /// Starts or stops luneo's dictation.
+    LuneoDictate,
 }
 
 impl Native {
@@ -293,6 +303,10 @@ impl Native {
             "power-profile" => Self::PowerProfile,
             "next-output" => Self::NextOutput,
             "keyboard-backlight" => Self::KeyboardBacklight,
+            "luneo-run" => Self::LuneoRun,
+            "luneo-dnd" => Self::LuneoDnd,
+            "luneo-record" => Self::LuneoRecord,
+            "luneo-dictate" => Self::LuneoDictate,
             _ => return None,
         })
     }
@@ -300,7 +314,7 @@ impl Native {
     /// Number of arguments the call takes.
     pub fn arity(self) -> usize {
         match self {
-            Self::PowerProfile => 1,
+            Self::PowerProfile | Self::LuneoRun | Self::LuneoRecord => 1,
             _ => 0,
         }
     }
@@ -317,8 +331,21 @@ impl Native {
             | Self::KeyboardBacklight => &["org.freedesktop.login1"],
             Self::BluetoothPower => &["org.bluez"],
             Self::PowerProfile => &[POWER_PROFILES, POWER_PROFILES_OLD],
-            Self::NextOutput => &[],
+            // luneo is found at the time of the press (it may start later).
+            Self::NextOutput
+            | Self::LuneoRun
+            | Self::LuneoDnd
+            | Self::LuneoRecord
+            | Self::LuneoDictate => &[],
         }
+    }
+
+    /// Whether luneo carries the call out (over its socket).
+    pub fn is_luneo(self) -> bool {
+        matches!(
+            self,
+            Self::LuneoRun | Self::LuneoDnd | Self::LuneoRecord | Self::LuneoDictate
+        )
     }
 }
 

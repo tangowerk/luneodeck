@@ -1094,13 +1094,14 @@ pub fn default_text(v: Option<&toml::Value>) -> String {
 }
 
 fn group_rank(group: &str) -> usize {
-    const ORDER: [&str; 8] = [
+    const ORDER: [&str; 9] = [
         "system",
         "media",
         "display",
         "window",
         "launcher",
         "capture",
+        "luneo",
         "structure",
         "script",
     ];
@@ -1111,6 +1112,10 @@ fn group_rank(group: &str) -> usize {
 }
 
 fn group_title(group: &str) -> String {
+    // A name, written in lowercase.
+    if group == "luneo" {
+        return group.to_owned();
+    }
     let mut c = group.chars();
     c.next()
         .map(|f| f.to_uppercase().chain(c).collect())
@@ -1457,6 +1462,7 @@ mod tests {
         assert_eq!(arg_text(&b, "gone"), "");
         assert_eq!(default_text(Some(&toml::Value::Integer(5))), "5");
         assert_eq!(group_title("system"), "System");
+        assert_eq!(group_title("luneo"), "luneo");
         assert!(group_rank("system") < group_rank("capture"));
     }
 }

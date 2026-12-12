@@ -1044,6 +1044,17 @@ impl Screen {
                     let _ = self.jobs.send(Job::Audio(AudioOp::NextSink));
                     Ok(())
                 }
+                Exec::Native(call) if call.call.is_luneo() => {
+                    let label = b.label.clone().unwrap_or_else(|| entry.label.clone());
+                    let action = b.action.clone();
+                    let params = crate::luneo::params(&b.args);
+                    tokio::spawn(async move {
+                        if let Err(e) = crate::luneo::call(&call, params).await {
+                            notify_failed(&action, &label, &format!("{e:#}"));
+                        }
+                    });
+                    Ok(())
+                }
                 Exec::Native(call) => {
                     let label = b.label.clone().unwrap_or_else(|| entry.label.clone());
                     let action = b.action.clone();

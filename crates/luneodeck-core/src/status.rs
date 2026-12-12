@@ -71,6 +71,9 @@ pub enum Trigger {
     Bluetooth,
     /// power-profiles-daemon changed a property (active profile).
     PowerProfile,
+    /// luneo started or stopped, changed its config (do not disturb) or a
+    /// recording.
+    Luneo,
 }
 
 impl Trigger {
@@ -79,7 +82,7 @@ impl Trigger {
         match self {
             Self::Bluetooth => Some("org.bluez"),
             Self::PowerProfile => Some(crate::catalog::POWER_PROFILES),
-            Self::Audio | Self::Media => None,
+            Self::Audio | Self::Media | Self::Luneo => None,
         }
     }
 }

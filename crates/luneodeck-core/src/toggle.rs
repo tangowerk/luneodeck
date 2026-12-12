@@ -80,6 +80,12 @@ impl StateSource {
 pub enum StateBuiltin {
     /// The Bluetooth adapter is powered (BlueZ).
     BluetoothPowered,
+    /// luneo's do-not-disturb is on.
+    LuneoDnd,
+    /// luneo records the screen.
+    LuneoRecording,
+    /// luneo's dictation records.
+    LuneoDictating,
 }
 
 fn json_bool(text: &str, key: &str) -> Option<bool> {
