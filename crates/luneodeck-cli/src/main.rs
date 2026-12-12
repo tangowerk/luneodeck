@@ -724,8 +724,8 @@ fn print_actions(items: Option<&[luneodeck_core::library::Item]>) {
 
 fn print_status(s: &Status) {
     match &s.serial {
-        Some(serial) => println!("device:     Stream Deck + ({serial})"),
-        None if s.connected => println!("device:     Stream Deck +"),
+        Some(serial) => println!("device:     {} ({serial})", s.device.display_name()),
+        None if s.connected => println!("device:     {}", s.device.display_name()),
         None => println!("device:     not connected"),
     }
     println!("profile:    {} ({})", s.profile, s.profiles.join(", "));
