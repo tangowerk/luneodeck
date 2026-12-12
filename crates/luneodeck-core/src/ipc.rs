@@ -234,12 +234,17 @@ fn binding_view(b: &Binding) -> BindingView {
     }
 }
 
-/// Images of one page: 8 keys and 4 strip segments, left to right.
+/// Images of one page for the profile's model: its keys row by row, then
+/// its strip segments left to right (none without a strip).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Preview {
     /// Grows with every render; part of the file names so viewers never
     /// show a cached old image.
     pub rev: u64,
+    /// Keys per row on the model, so a client can lay out `keys` without
+    /// knowing the models (0 from daemons before 0.3).
+    #[serde(default)]
+    pub columns: usize,
     pub keys: Vec<PathBuf>,
     pub dials: Vec<PathBuf>,
 }
@@ -476,6 +481,14 @@ keys = [{ action = "system.lock" }]
             serde_json::to_string(&Response::error("nope"))?,
             r#"{"v":2,"ok":false,"error":"nope"}"#
         );
+        Ok(())
+    }
+
+    #[test]
+    fn preview_columns_default_for_old_daemons() -> serde_json::Result<()> {
+        let p: Preview = serde_json::from_str(r#"{"rev":3,"keys":["/k0.png"],"dials":[]}"#)?;
+        assert_eq!(p.columns, 0);
+        assert_eq!(p.keys.len(), 1);
         Ok(())
     }
 

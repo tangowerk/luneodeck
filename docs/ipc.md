@@ -14,7 +14,7 @@ Der Daemon bricht den Start ab, wenn schon ein Daemon auf dem Socket lauscht; ei
 | `reload` | – | Systemschrift, Theme und Config neu laden, neu zeichnen (Font-Hook) |
 | `subscribe` | – | Antwort wie `status`, danach Events bis der Client trennt |
 | `learn` | – | wie `subscribe`, zusätzlich Events `slot_pressed` mit `slot: {kind: key\|dial, index (ab 1)}`; solange die Verbindung offen ist, führt das Gerät keine Actions aus (Tasten, Regler, Strip-Tippen wählen nur den Slot; Swipe blättert weiter) und wechselt kein Profil per Fenster. Endet mit der Verbindung (auch bei Absturz des Editors) |
-| `preview` | `profile`, `page` (ab 1, Default 1) oder `folder` | rendert die Seite ohne das Gerät zu ändern: Status plus `preview` = `{rev, keys[8], dials[4]}` (PNG-Pfade unter `$XDG_RUNTIME_DIR/luneodeck/preview/`, `rev` im Dateinamen; ältere Bilder werden gelöscht) |
+| `preview` | `profile`, `page` (ab 1, Default 1) oder `folder` | rendert die Seite ohne das Gerät zu ändern: Status plus `preview` = `{rev, columns, keys, dials}` für das Modell des Profils: `keys` zeilenweise (`columns` je Zeile), `dials` = Strip-Segmente von links (leer ohne Strip). PNG-Pfade unter `$XDG_RUNTIME_DIR/luneodeck/preview/`, `rev` im Dateinamen; ältere Bilder werden gelöscht |
 | `list_actions` | – | Status plus `actions`: alle Actions für den Editor (`library::Item`: `id`, `group`, `label`, `icon`, `slot` `key`/`dial`, `params` mit `name`/`default`/`optional`, `long_press`, `available` = auf diesem System ausführbar (Programme im PATH, Dispatches nur unter Hyprland)) |
 | `get_config` | `profile` (optional) | Status plus `config` (siehe unten): Einstellungen, alle Profile (oder nur `profile`) mit ihren Slots, Probleme. Ändert nichts |
 | `set_slot` | `profile`, `page` (ab 1, Default 1) oder `folder`, `kind` (`key`/`dial`), `index` (ab 1), `binding` (`{action, args?, label?, icon?}` wie im Profil, `null` leert) | schreibt die Profildatei wie der Editor (Kommentare bleiben; ein eingebautes Profil bekommt dabei seine eigene Datei), lädt sofort neu und sendet `config_changed`. Abgelehnt, wenn die Änderung ein neues Problem bringt (unbekannte Action, fehlendes Argument, falscher Slot-Typ …); Antwort: Status |
@@ -46,11 +46,11 @@ Der Daemon bricht den Start ab, wenn schon ein Daemon auf dem Socket lauscht; ei
 ## Antwort
 
 ```json
-{"v":2,"ok":true,"status":{"connected":true,"serial":"A00…","profile":"default","profiles":["default"],"page":1,"pages":1,"brightness":60}}
+{"v":2,"ok":true,"status":{"connected":true,"serial":"A00…","device":"plus","profile":"default","profiles":["default"],"page":1,"pages":1,"brightness":60}}
 {"v":2,"ok":false,"error":"unknown profile \"nope\""}
 ```
 
-`status.folder` und `status.serial` fehlen, wenn kein Ordner offen bzw. kein Gerät verbunden ist.
+`status.device` ist das Modell des (zuletzt) verbundenen Decks (`mini`, `mk2`, `xl`, `neo`, `pedal`, `plus`, `plus_xl`), `status.profiles` die Profile dafür. `status.folder` und `status.serial` fehlen, wenn kein Ordner offen bzw. kein Gerät verbunden ist.
 
 ## Events (nach `subscribe`)
 

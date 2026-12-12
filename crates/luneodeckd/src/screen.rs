@@ -410,7 +410,12 @@ impl Screen {
             let img = self.segment_image(&nav, i, false)?;
             dials.push(write(format!("dial{i}"), img)?);
         }
-        Ok(ipc::Preview { rev, keys, dials })
+        Ok(ipc::Preview {
+            rev,
+            columns: model.columns(),
+            keys,
+            dials,
+        })
     }
 
     /// Applies an IPC command; `Status` and `Subscribe` change nothing,
